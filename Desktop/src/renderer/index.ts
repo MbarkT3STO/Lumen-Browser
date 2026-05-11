@@ -45,6 +45,12 @@ const userscriptInstallBtn = document.getElementById('userscript-install')!;
 const zoomIndicator = document.getElementById('zoom-indicator')!;
 const zoomLevelEl = document.getElementById('zoom-level')!;
 const zoomResetBtn = document.getElementById('zoom-reset')!;
+const downloadToast = document.getElementById('download-toast')!;
+const downloadToastText = document.getElementById('download-toast-text')!;
+const downloadToastAction = document.getElementById('download-toast-action')!;
+const downloadToastProgress = document.getElementById('download-toast-progress')!;
+const downloadToastBar = document.getElementById('download-toast-bar')!;
+const downloadToastClose = document.getElementById('download-toast-close')!;
 const modalBackdrop = document.getElementById('modal-backdrop')!;
 const modalIcon = document.getElementById('modal-icon')!;
 const modalTitle = document.getElementById('modal-title')!;
@@ -676,13 +682,56 @@ function renderDownloads(): void {
       sidebarContent.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>No downloads</div>';
       return;
     }
-    let html = '';
-    for (const dl of result.value) {
-      const pct = dl.totalBytes > 0 ? Math.round((dl.receivedBytes / dl.totalBytes) * 100) : 0;
-      const status = dl.state === 'completed' ? 'Done' : dl.state === 'progressing' ? `${pct}%` : dl.state;
-      html += `<div class="sidebar-list-item"><span class="sidebar-list-item-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span><div class="sidebar-list-item-text"><div class="sidebar-list-item-title">${escapeHtml(dl.filename)}</div><div class="sidebar-list-item-url">${status}</div></div></div>`;
+    renderDownloadList(result.value);
+  });
+}
+
+function renderDownloadList(downloads: Array<{ id: string; filename: string; totalBytes: number; receivedBytes: number; state: string }>): void {
+  let html = '';
+  for (const dl of downloads) {
+    const pct = dl.totalBytes > 0 ? Math.round((dl.receivedBytes / dl.totalBytes) * 100) : 0;
+    const sizeMB = (dl.receivedBytes / 1048576).toFixed(1);
+    const totalMB = dl.totalBytes > 0 ? (dl.totalBytes / 1048576).toFixed(1) : '?';
+
+    let statusText = '';
+    let actionHtml = '';
+
+    if (dl.state === 'completed') {
+      statusText = 'Done';
+      actionHtml = `<button class="sidebar-dl-action sidebar-dl-show" data-id="${escapeAttr(dl.id)}" title="Show in Folder"><svg viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>`;
+    } else if (dl.state === 'progressing') {
+      statusText = `${sizeMB} / ${totalMB} MB · ${pct}%`;
+      actionHtml = `<button class="sidebar-dl-action sidebar-dl-cancel" data-id="${escapeAttr(dl.id)}" title="Cancel"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>`;
+    } else {
+      statusText = dl.state === 'cancelled' ? 'Cancelled' : 'Failed';
     }
-    sidebarContent.innerHTML = html;
+
+    html += `<div class="sidebar-list-item sidebar-dl-item">
+      <span class="sidebar-list-item-icon"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span>
+      <div class="sidebar-list-item-text">
+        <div class="sidebar-list-item-title">${escapeHtml(dl.filename)}</div>
+        <div class="sidebar-list-item-url">${statusText}</div>
+        ${dl.state === 'progressing' ? `<div class="sidebar-dl-progress"><div class="sidebar-dl-progress-bar" style="width:${pct}%"></div></div>` : ''}
+      </div>
+      ${actionHtml}
+    </div>`;
+  }
+  sidebarContent.innerHTML = html;
+
+  // Wire up action buttons
+  sidebarContent.querySelectorAll('.sidebar-dl-show').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-id') ?? '';
+      void window.lumen.invoke('download:open-folder', id);
+    });
+  });
+  sidebarContent.querySelectorAll('.sidebar-dl-cancel').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-id') ?? '';
+      void window.lumen.invoke('download:cancel', id);
+    });
   });
 }
 
@@ -941,6 +990,49 @@ function showZoomIndicator(zoom: number): void {
   }, 1500);
 }
 
+let downloadToastTimer: ReturnType<typeof setTimeout> | null = null;
+let activeDownloadId: string | null = null;
+
+function showDownloadToast(text: string, dlId: string, progress?: number): void {
+  activeDownloadId = dlId;
+  downloadToastText.textContent = text;
+  downloadToast.classList.add('visible');
+
+  if (progress !== undefined && progress >= 0) {
+    downloadToastProgress.classList.remove('hidden');
+    downloadToastBar.style.width = `${progress}%`;
+  } else {
+    downloadToastProgress.classList.add('hidden');
+  }
+
+  // Show button opens folder
+  downloadToastAction.onclick = () => {
+    void window.lumen.invoke('download:open-folder', dlId);
+  };
+  downloadToastAction.textContent = 'Show';
+
+  // Close button dismisses
+  downloadToastClose.onclick = () => {
+    // If download is still in progress, cancel it
+    void window.lumen.invoke('download:cancel', dlId);
+    downloadToast.classList.remove('visible');
+    activeDownloadId = null;
+    if (downloadToastTimer) { clearTimeout(downloadToastTimer); downloadToastTimer = null; }
+  };
+
+  // Clear any existing auto-dismiss timer
+  if (downloadToastTimer) { clearTimeout(downloadToastTimer); downloadToastTimer = null; }
+}
+
+function dismissDownloadToast(): void {
+  // Auto-dismiss after 4 seconds
+  if (downloadToastTimer) clearTimeout(downloadToastTimer);
+  downloadToastTimer = setTimeout(() => {
+    downloadToast.classList.remove('visible');
+    activeDownloadId = null;
+  }, 4000);
+}
+
 function initNewTabPage(): void {
   // Greeting based on time of day
   const hour = new Date().getHours();
@@ -1172,6 +1264,41 @@ function setupIpcListeners(): void {
       const result = await window.lumen.invoke('tab:create', { url });
       if (result.ok) { addTab(result.value); createWebview(result.value); }
     })();
+  });
+
+  // Download notifications
+  window.lumen.on('download:started', (dl) => {
+    showDownloadToast(`Downloading "${dl.filename}"…`, dl.id, 0);
+    // Refresh sidebar if showing downloads
+    if (activeSidebarPanel === 'downloads' && sidebar.classList.contains('open')) {
+      renderDownloads();
+    }
+  });
+
+  window.lumen.on('download:updated', (dl) => {
+    if (dl.state === 'completed') {
+      showDownloadToast(`"${dl.filename}" — Done`, dl.id);
+      downloadToastProgress.classList.add('hidden');
+      downloadToastAction.textContent = 'Show in Folder';
+      dismissDownloadToast();
+    } else if (dl.state === 'cancelled' || dl.state === 'interrupted') {
+      showDownloadToast(`"${dl.filename}" — ${dl.state === 'cancelled' ? 'Cancelled' : 'Failed'}`, dl.id);
+      downloadToastProgress.classList.add('hidden');
+      dismissDownloadToast();
+    } else if (dl.state === 'progressing' && activeDownloadId === dl.id) {
+      const pct = dl.totalBytes > 0 ? Math.round((dl.receivedBytes / dl.totalBytes) * 100) : 0;
+      const sizeMB = (dl.receivedBytes / 1048576).toFixed(1);
+      const totalMB = dl.totalBytes > 0 ? (dl.totalBytes / 1048576).toFixed(1) : '?';
+      downloadToastText.textContent = `"${dl.filename}" — ${sizeMB} / ${totalMB} MB`;
+      downloadToastProgress.classList.remove('hidden');
+      downloadToastBar.style.width = `${pct}%`;
+    }
+    // Refresh sidebar if showing downloads
+    if (activeSidebarPanel === 'downloads' && sidebar.classList.contains('open')) {
+      void window.lumen.invoke('download:get-all').then(result => {
+        if (result.ok) renderDownloadList(result.value);
+      });
+    }
   });
 }
 

@@ -1,4 +1,4 @@
-import { app, shell } from 'electron';
+import { app, shell, session } from 'electron';
 import type { BrowserWindow, DownloadItem as ElectronDownloadItem } from 'electron';
 import type { DownloadItem, DownloadState } from '../../domain/download';
 import * as path from 'path';
@@ -18,13 +18,21 @@ export class DownloadManager {
   }
 
   private setupListener(): void {
-    this.mainWindow.webContents.session.on('will-download', (_event, item) => {
+    // Listen on the webview's partition session for downloads
+    const webviewSession = session.fromPartition('persist:lumen');
+
+    webviewSession.on('will-download', (_event, item) => {
       const id = generateId();
+
+      // Set default save path to Downloads folder (skip save dialog)
+      const savePath = path.join(app.getPath('downloads'), item.getFilename());
+      item.setSavePath(savePath);
+
       const download: DownloadItem = {
         id,
         url: item.getURL(),
         filename: item.getFilename(),
-        savePath: item.getSavePath() || path.join(app.getPath('downloads'), item.getFilename()),
+        savePath,
         totalBytes: item.getTotalBytes(),
         receivedBytes: 0,
         state: 'progressing',
@@ -42,6 +50,8 @@ export class DownloadManager {
           receivedBytes: item.getReceivedBytes(),
           totalBytes: item.getTotalBytes(),
           state: dlState,
+          filename: item.getFilename(),
+          savePath: item.getSavePath(),
         };
         this.downloads.set(id, updated);
         this.notify('download:updated', updated);
@@ -54,6 +64,7 @@ export class DownloadManager {
           receivedBytes: item.getReceivedBytes(),
           totalBytes: item.getTotalBytes(),
           state: dlState,
+          filename: item.getFilename(),
           savePath: item.getSavePath(),
         };
         this.downloads.set(id, updated);

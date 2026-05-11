@@ -1507,3 +1507,178 @@ input:focus-visible {
   color: var(--text-tertiary);
   border-top: 1px solid var(--border);
 }
+
+/* ─── Download Toast ─── */
+.download-toast {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%) translateY(60px);
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  background: var(--tab-active-bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.12), 0 2px 6px rgba(0,0,0,0.06);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1), opacity 0.3s ease;
+  min-width: 320px;
+}
+
+.download-toast.visible {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.download-toast-icon {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.download-toast-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.download-toast-text {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.download-toast-progress {
+  width: 100%;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.download-toast-progress.hidden {
+  display: none;
+}
+
+.download-toast-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+  width: 0%;
+}
+
+.download-toast-action {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(0, 122, 255, 0.08);
+  border: none;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.12s;
+  flex-shrink: 0;
+}
+
+.download-toast-action:hover {
+  background: rgba(0, 122, 255, 0.15);
+}
+
+.download-toast-close {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s, color 0.12s;
+}
+
+.download-toast-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.download-toast-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+[data-theme="dark"] .download-toast {
+  box-shadow: 0 6px 24px rgba(0,0,0,0.3), 0 2px 6px rgba(0,0,0,0.2);
+}
+
+/* ─── Sidebar Downloads ─── */
+.sidebar-dl-item {
+  position: relative;
+}
+
+.sidebar-dl-progress {
+  width: 100%;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+
+.sidebar-dl-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 2px;
+  transition: width 0.3s ease;
+}
+
+.sidebar-dl-action {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s, color 0.12s;
+}
+
+.sidebar-dl-action svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sidebar-dl-show {
+  color: var(--accent);
+}
+
+.sidebar-dl-show:hover {
+  background: rgba(0, 122, 255, 0.1);
+}
+
+.sidebar-dl-cancel {
+  color: var(--text-tertiary);
+}
+
+.sidebar-dl-cancel:hover {
+  background: rgba(255, 59, 48, 0.1);
+  color: var(--danger);
+}
