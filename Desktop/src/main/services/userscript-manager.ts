@@ -2,8 +2,10 @@ import { app } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import type { UserScript, UserScriptMeta } from '../../domain/userscript';
+import { BUILTIN_SCRIPTS } from './builtin-scripts';
 
 const SCRIPTS_DIR_NAME = 'userscripts';
+const BUILTIN_INSTALLED_FLAG = '_builtin_installed';
 
 function getScriptsDir(): string {
   const dir = path.join(app.getPath('userData'), SCRIPTS_DIR_NAME);
@@ -103,6 +105,55 @@ export function matchesPattern(url: string, pattern: string): boolean {
 }
 
 export class UserScriptManager {
+  constructor() {
+    this.installBuiltinsIfNeeded();
+  }
+
+  private installBuiltinsIfNeeded(): void {
+    const flagPath = path.join(getScriptsDir(), BUILTIN_INSTALLED_FLAG);
+    if (fs.existsSync(flagPath)) return;
+
+    // Install all built-in scripts (disabled by default so user opts in)
+    for (const builtin of BUILTIN_SCRIPTS) {
+      const parsed = parseUserScriptMeta(builtin.code);
+      const id = `builtin_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+      const script: UserScript = {
+        id,
+        name: parsed.name,
+        description: parsed.description ?? '',
+        version: parsed.version ?? '1.0.0',
+        author: parsed.author ?? '',
+        match: parsed.match ?? ['*://*/*'],
+        exclude: parsed.exclude ?? [],
+        runAt: parsed.runAt ?? 'document-idle',
+        code: builtin.code,
+        enabled: false, // Disabled by default — user enables what they want
+        installedAt: Date.now(),
+      };
+
+      fs.writeFileSync(getScriptPath(id), builtin.code, 'utf-8');
+
+      const metas = loadMeta();
+      metas.push({
+        id: script.id,
+        name: script.name,
+        description: script.description,
+        version: script.version,
+        author: script.author,
+        match: script.match,
+        exclude: script.exclude,
+        runAt: script.runAt,
+        enabled: script.enabled,
+        installedAt: script.installedAt,
+      });
+      saveMeta(metas);
+    }
+
+    // Mark as installed
+    fs.writeFileSync(flagPath, 'done', 'utf-8');
+  }
+
   getAll(): UserScript[] {
     const metas = loadMeta();
     return metas.map(meta => {
