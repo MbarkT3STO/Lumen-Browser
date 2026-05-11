@@ -12,6 +12,7 @@ const forwardBtn = document.getElementById('forward-btn') as HTMLButtonElement;
 const reloadBtn = document.getElementById('reload-btn')!;
 const addressInput = document.getElementById('address-input') as HTMLInputElement;
 const bookmarkBtn = document.getElementById('bookmark-btn')!;
+const downloadsBtn = document.getElementById('downloads-btn')!;
 const sidebarBtn = document.getElementById('sidebar-btn')!;
 const sidebar = document.getElementById('sidebar')!;
 const sidebarTitle = document.getElementById('sidebar-title')!;
@@ -421,6 +422,15 @@ function setupEvents(): void {
   });
 
   // Sidebar
+  downloadsBtn.addEventListener('click', () => {
+    activeSidebarPanel = 'downloads';
+    sidebar.querySelectorAll('.sidebar-nav-btn').forEach(b => b.classList.remove('active'));
+    sidebar.querySelector('[data-panel="downloads"]')?.classList.add('active');
+    sidebarTitle.textContent = 'Downloads';
+    sidebar.classList.add('open');
+    renderSidebarContent();
+  });
+
   sidebarBtn.addEventListener('click', () => {
     const isOpening = !sidebar.classList.contains('open');
     sidebar.classList.toggle('open');
