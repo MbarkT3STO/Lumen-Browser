@@ -12,6 +12,8 @@ const forwardBtn = document.getElementById('forward-btn') as HTMLButtonElement;
 const reloadBtn = document.getElementById('reload-btn')!;
 const addressInput = document.getElementById('address-input') as HTMLInputElement;
 const bookmarkBtn = document.getElementById('bookmark-btn')!;
+const historyBtn = document.getElementById('history-btn')!;
+const favoritesBtn = document.getElementById('favorites-btn')!;
 const downloadsBtn = document.getElementById('downloads-btn')!;
 const sidebarBtn = document.getElementById('sidebar-btn')!;
 const sidebar = document.getElementById('sidebar')!;
@@ -421,15 +423,10 @@ function setupEvents(): void {
     void window.lumen.invoke('input-context:show');
   });
 
-  // Sidebar
-  downloadsBtn.addEventListener('click', () => {
-    activeSidebarPanel = 'downloads';
-    sidebar.querySelectorAll('.sidebar-nav-btn').forEach(b => b.classList.remove('active'));
-    sidebar.querySelector('[data-panel="downloads"]')?.classList.add('active');
-    sidebarTitle.textContent = 'Downloads';
-    sidebar.classList.add('open');
-    renderSidebarContent();
-  });
+  // Sidebar panel buttons (toggle: click once opens, click again closes)
+  historyBtn.addEventListener('click', () => toggleSidebarPanel('history'));
+  favoritesBtn.addEventListener('click', () => toggleSidebarPanel('bookmarks'));
+  downloadsBtn.addEventListener('click', () => toggleSidebarPanel('downloads'));
 
   sidebarBtn.addEventListener('click', () => {
     const isOpening = !sidebar.classList.contains('open');
@@ -555,6 +552,22 @@ function renderSuggestions(): void {
 }
 
 // ─── Sidebar Content ───
+function toggleSidebarPanel(panel: 'history' | 'bookmarks' | 'downloads'): void {
+  // If sidebar is open and already showing this panel, close it
+  if (sidebar.classList.contains('open') && activeSidebarPanel === panel) {
+    sidebar.classList.remove('open');
+    return;
+  }
+  // Otherwise open/switch to the panel
+  activeSidebarPanel = panel;
+  const labels: Record<string, string> = { history: 'History', bookmarks: 'Bookmarks', downloads: 'Downloads' };
+  sidebarTitle.textContent = labels[panel] ?? '';
+  sidebar.querySelectorAll('.sidebar-nav-btn').forEach(b => b.classList.remove('active'));
+  sidebar.querySelector(`[data-panel="${panel}"]`)?.classList.add('active');
+  sidebar.classList.add('open');
+  renderSidebarContent();
+}
+
 function renderSidebarContent(): void {
   sidebarContent.innerHTML = '';
   if (activeSidebarPanel === 'history') renderHistory();
