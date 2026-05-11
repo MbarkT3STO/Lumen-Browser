@@ -1165,6 +1165,14 @@ function setupIpcListeners(): void {
       }
     });
   });
+
+  // Handle new window/popup requests redirected from main process
+  window.lumen.on('open-url-in-new-tab', (url: string) => {
+    void (async () => {
+      const result = await window.lumen.invoke('tab:create', { url });
+      if (result.ok) { addTab(result.value); createWebview(result.value); }
+    })();
+  });
 }
 
 // ─── Theme ───

@@ -98,6 +98,7 @@ export interface IpcRendererEvents {
   'context-menu:bookmark-page': void;
   'context-menu:inspect': { x: number; y: number };
   'input-context:paste-and-go': void;
+  'open-url-in-new-tab': string;
 }
 
 /**
@@ -179,6 +180,7 @@ export const IPC_EVENT_CHANNELS = [
   'context-menu:bookmark-page',
   'context-menu:inspect',
   'input-context:paste-and-go',
+  'open-url-in-new-tab',
 ] as const;
 
 export type IpcInvokeChannel = (typeof IPC_INVOKE_CHANNELS)[number];

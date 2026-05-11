@@ -1,4 +1,4 @@
-import { BrowserWindow, nativeImage } from 'electron';
+import { app, BrowserWindow, nativeImage } from 'electron';
 import * as path from 'path';
 
 export function createMainWindow(): BrowserWindow {
@@ -31,6 +31,17 @@ export function createMainWindow(): BrowserWindow {
 
   win.once('ready-to-show', () => {
     win.show();
+  });
+
+  // Intercept popup windows from webviews and redirect to new tabs
+  app.on('web-contents-created', (_event, contents) => {
+    contents.setWindowOpenHandler(({ url }) => {
+      // If this is from a webview, send to renderer as new tab
+      if (url && url !== 'about:blank' && !win.isDestroyed()) {
+        win.webContents.send('open-url-in-new-tab', url);
+      }
+      return { action: 'deny' };
+    });
   });
 
   return win;
