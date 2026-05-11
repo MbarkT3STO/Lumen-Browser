@@ -20,6 +20,7 @@ export class JsonSettingsRepository implements ISettingsRepository {
       restoreSession: s['restoreSession'] === 'true' ? true : DEFAULT_SETTINGS.restoreSession,
       defaultZoom: s['defaultZoom'] ? parseFloat(s['defaultZoom']) : DEFAULT_SETTINGS.defaultZoom,
       showShortcuts: s['showShortcuts'] !== 'false',
+      adBlocker: s['adBlocker'] === 'true',
     };
   }
 
@@ -35,6 +36,8 @@ export class JsonSettingsRepository implements ISettingsRepository {
       store.settings['defaultZoom'] = String(partial.defaultZoom);
     if (partial.showShortcuts !== undefined)
       store.settings['showShortcuts'] = String(partial.showShortcuts);
+    if (partial.adBlocker !== undefined)
+      store.settings['adBlocker'] = String(partial.adBlocker);
 
     persistStore();
     return this.get();

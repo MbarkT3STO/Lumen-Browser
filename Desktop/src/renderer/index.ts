@@ -39,6 +39,7 @@ const settingHomepage = document.getElementById('setting-homepage') as HTMLInput
 const settingRestoreSession = document.getElementById('setting-restore-session')!;
 const settingZoom = document.getElementById('setting-zoom') as HTMLSelectElement;
 const settingClearData = document.getElementById('setting-clear-data')!;
+const settingAdBlocker = document.getElementById('setting-adblocker')!;
 const settingAddUserscript = document.getElementById('setting-add-userscript')!;
 const userscriptList = document.getElementById('userscript-list')!;
 const userscriptModalBackdrop = document.getElementById('userscript-modal-backdrop')!;
@@ -821,6 +822,13 @@ function setupSettings(): void {
     }
   });
 
+  settingAdBlocker.addEventListener('click', () => {
+    const current = settingAdBlocker.getAttribute('aria-checked') === 'true';
+    const newVal = !current;
+    settingAdBlocker.setAttribute('aria-checked', String(newVal));
+    void window.lumen.invoke('settings:update', { adBlocker: newVal });
+  });
+
   settingClearData.addEventListener('click', () => {
     showConfirmModal({
       icon: 'danger',
@@ -932,6 +940,7 @@ async function openSettings(): Promise<void> {
     settingHomepage.value = s.homepage;
     settingZoom.value = String(s.defaultZoom || 1);
     settingRestoreSession.setAttribute('aria-checked', String(s.restoreSession));
+    settingAdBlocker.setAttribute('aria-checked', String(s.adBlocker || false));
   }
   void renderUserscriptList();
   settingsOverlay.classList.add('open');

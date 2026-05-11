@@ -9,6 +9,7 @@ export interface Settings {
   readonly restoreSession: boolean;
   readonly defaultZoom: number;
   readonly showShortcuts: boolean;
+  readonly adBlocker: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +19,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restoreSession: false,
   defaultZoom: 1,
   showShortcuts: true,
+  adBlocker: false,
 };
 
 export const SEARCH_ENGINE_URLS: Record<SearchEngine, string> = {

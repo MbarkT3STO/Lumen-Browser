@@ -2,6 +2,7 @@ import { ipcMain, BrowserWindow } from 'electron';
 import { TabManager } from '../services/tab-manager';
 import { DownloadManager } from '../services/download-manager';
 import { UserScriptManager } from '../services/userscript-manager';
+import { enableAdBlocker, disableAdBlocker } from '../services/adblocker';
 import { showContextMenu } from '../services/context-menu';
 import { showInputContextMenu } from '../services/input-context-menu';
 import { JsonHistoryRepository } from '../persistence/history-repository';
@@ -234,6 +235,16 @@ export function registerIpcHandlers(mainWindow: BrowserWindow): void {
     try {
       const settings = settingsRepo.update(partial);
       mainWindow.webContents.send('settings:changed', settings);
+
+      // Handle ad blocker toggle
+      if (partial.adBlocker !== undefined) {
+        if (partial.adBlocker) {
+          void enableAdBlocker();
+        } else {
+          disableAdBlocker();
+        }
+      }
+
       return ok(settings);
     } catch (e) {
       return err(String(e));
