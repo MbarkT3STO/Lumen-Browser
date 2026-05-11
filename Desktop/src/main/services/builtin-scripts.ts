@@ -6,9 +6,9 @@
 export const BUILTIN_SCRIPTS: Array<{ code: string }> = [
   {
     code: `// ==UserScript==
-// @name        Auto-Skip YouTube Ads
-// @description Automatically skips YouTube video ads
-// @version     1.0.0
+// @name        YouTube Ad Blocker
+// @description Blocks video ads, skips ad overlays, and hides sponsored content on YouTube
+// @version     2.0.0
 // @author      Lumen
 // @match       *://*.youtube.com/*
 // @run-at      document-idle
@@ -16,16 +16,128 @@ export const BUILTIN_SCRIPTS: Array<{ code: string }> = [
 
 (function() {
   'use strict';
-  const observer = new MutationObserver(() => {
-    const skipBtn = document.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern');
-    if (skipBtn) skipBtn.click();
-    const ad = document.querySelector('.ad-showing');
-    if (ad) {
-      const video = document.querySelector('video');
-      if (video && video.duration) video.currentTime = video.duration;
+
+  // CSS to hide ad elements, sponsored content, and promotions
+  const style = document.createElement('style');
+  style.textContent = \`
+    /* Video ad overlays */
+    .ytp-ad-module,
+    .ytp-ad-overlay-container,
+    .ytp-ad-overlay-slot,
+    .ytp-ad-image-overlay,
+    .ytp-ad-text-overlay,
+    .ytp-ad-skip-ad-slot,
+    .ytp-ad-player-overlay-instream-info,
+    .ytp-ad-action-interstitial,
+    .ytp-ad-action-interstitial-background-container,
+    .ytp-ad-action-interstitial-slot,
+    .ytp-ad-visit-advertiser-button,
+    .ytp-ad-progress-list,
+    .ytp-ad-persistent-progress-bar-container,
+
+    /* Homepage & feed sponsored content */
+    ytd-promoted-sparkles-web-renderer,
+    ytd-promoted-video-renderer,
+    ytd-display-ad-renderer,
+    ytd-ad-slot-renderer,
+    ytd-in-feed-ad-layout-renderer,
+    ytd-banner-promo-renderer,
+    ytd-statement-banner-renderer,
+    ytd-brand-video-shelf-renderer,
+    ytd-brand-video-singleton-renderer,
+    ytd-masthead-ad-renderer,
+
+    /* Sidebar ads */
+    #player-ads,
+    #masthead-ad,
+    #panels .ytd-ads-engagement-panel-content-renderer,
+    ytd-merch-shelf-renderer,
+    ytd-action-companion-ad-renderer,
+    ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+
+    /* Sponsored labels and badges */
+    .ytd-promoted-sparkles-text-search-renderer,
+    [class*="sparkles-light-cta"],
+    .badge-style-type-ad,
+
+    /* Premium upsell */
+    ytd-mealbar-promo-renderer,
+    tp-yt-paper-dialog.ytd-mealbar-promo-renderer,
+    ytd-popup-container:has(a[href*="premium"]),
+
+    /* Shorts shelf ads */
+    ytd-reel-shelf-renderer:has(.badge-style-type-ad),
+
+    /* Search result ads */
+    ytd-search-pyv-renderer,
+
+    /* Movie/show purchase prompts */
+    ytd-movie-offer-module-renderer {
+      display: none !important;
     }
+
+    /* Hide "Sponsored" text labels */
+    #contents > ytd-rich-item-renderer:has(.badge-style-type-ad),
+    #contents > ytd-video-renderer:has(.badge-style-type-ad),
+    #items > ytd-compact-video-renderer:has(.badge-style-type-ad) {
+      display: none !important;
+    }
+  \`;
+  document.head.appendChild(style);
+
+  // Auto-skip video ads
+  function skipAds() {
+    // Click skip button
+    const skipBtns = document.querySelectorAll(
+      '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, ' +
+      'button.ytp-ad-skip-button-modern, .ytp-ad-skip-button-slot button'
+    );
+    skipBtns.forEach(btn => btn.click());
+
+    // Fast-forward unskippable ads
+    const adShowing = document.querySelector('.ad-showing, .ad-interrupting');
+    if (adShowing) {
+      const video = document.querySelector('video');
+      if (video) {
+        video.muted = true;
+        if (video.duration && isFinite(video.duration)) {
+          video.currentTime = video.duration;
+        }
+        video.playbackRate = 16;
+      }
+    }
+
+    // Close overlay ads
+    const closeButtons = document.querySelectorAll(
+      '.ytp-ad-overlay-close-button, .ytp-ad-overlay-close-container, ' +
+      '[id^="close-button"], .ytp-ad-timed-pie-countdown-container'
+    );
+    closeButtons.forEach(btn => btn.click());
+  }
+
+  // Remove ad containers that appear dynamically
+  function cleanPage() {
+    // Remove "Ad" badge items from feed
+    document.querySelectorAll('ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer').forEach(el => {
+      if (el.querySelector('.badge-style-type-ad, [aria-label="Sponsored"]')) {
+        el.remove();
+      }
+    });
+  }
+
+  // Run on mutations
+  const observer = new MutationObserver(() => {
+    skipAds();
+    cleanPage();
   });
   observer.observe(document.body, { childList: true, subtree: true });
+
+  // Initial run
+  skipAds();
+  cleanPage();
+
+  // Periodic check for stubborn ads
+  setInterval(skipAds, 500);
 })();`,
   },
   {
