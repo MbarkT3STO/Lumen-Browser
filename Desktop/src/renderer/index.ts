@@ -104,13 +104,20 @@ async function init(): Promise<void> {
     }
   }
 
+  let renderScheduled = false;
   tabStore.subscribe(() => {
-    renderTabs();
-    syncWebviews();
-    syncAddressBar();
-    syncNavButtons();
-    updateBookmarkButton();
-    scheduleSaveSession();
+    if (!renderScheduled) {
+      renderScheduled = true;
+      requestAnimationFrame(() => {
+        renderScheduled = false;
+        renderTabs();
+        syncWebviews();
+        syncAddressBar();
+        syncNavButtons();
+        updateBookmarkButton();
+        scheduleSaveSession();
+      });
+    }
   });
 
   await loadBookmarks();
@@ -198,7 +205,7 @@ function createWebview(tab: Tab): void {
   const wv = document.createElement('webview');
   wv.setAttribute('partition', 'persist:lumen');
   wv.setAttribute('allowpopups', '');
-  wv.setAttribute('webpreferences', 'contextIsolation=yes, nodeIntegration=no');
+  wv.setAttribute('webpreferences', 'contextIsolation=yes, nodeIntegration=no, backgroundThrottling=yes, spellcheck=no');
   if (tab.url && tab.url !== 'about:blank') {
     wv.setAttribute('src', tab.url);
   }
@@ -1437,7 +1444,7 @@ function scheduleSaveSession(): void {
     const state = tabStore.getState();
     const tabs = state.tabs.filter(t => t.url && t.url !== 'about:blank');
     void window.lumen.invoke('session:save-tabs', tabs);
-  }, 2000);
+  }, 5000); // 5s debounce to avoid frequent disk writes
 }
 
 void init();

@@ -21,8 +21,11 @@ export function createMainWindow(): BrowserWindow {
       preload: path.join(__dirname, '..', 'preload', 'index.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false, // Required for webviewTag support; webview content is independently sandboxed
+      sandbox: false, // Required for webviewTag support
       webviewTag: true,
+      // Performance: disable features we don't need in the chrome UI
+      spellcheck: false,
+      enableWebSQL: false,
     },
   });
 
@@ -36,12 +39,21 @@ export function createMainWindow(): BrowserWindow {
   // Intercept popup windows from webviews and redirect to new tabs
   app.on('web-contents-created', (_event, contents) => {
     contents.setWindowOpenHandler(({ url }) => {
-      // If this is from a webview, send to renderer as new tab
       if (url && url !== 'about:blank' && !win.isDestroyed()) {
         win.webContents.send('open-url-in-new-tab', url);
       }
       return { action: 'deny' };
     });
+  });
+
+  // Throttle background tabs to reduce CPU usage
+  win.on('blur', () => {
+    // When window loses focus, reduce background processing
+    win.webContents.setBackgroundThrottling(true);
+  });
+
+  win.on('focus', () => {
+    win.webContents.setBackgroundThrottling(false);
   });
 
   return win;

@@ -95,6 +95,20 @@ svg {
   stroke-linejoin: round;
 }
 
+/* ─── Performance: GPU-composited layers for animated elements ─── */
+.sidebar,
+.download-toast,
+.zoom-indicator,
+.find-bar,
+.suggestions-dropdown {
+  will-change: transform, opacity;
+  contain: layout style;
+}
+
+.tab-list {
+  contain: layout;
+}
+
 /* ─── App Layout ─── */
 #app {
   display: flex;
