@@ -1,0 +1,62 @@
+{
+  "name": "lumen-browser",
+  "version": "0.1.0",
+  "description": "A lightweight, modern desktop web browser",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "dev": "npm run build && electron .",
+    "build": "npm run build:main && npm run build:preload && npm run build:renderer && npm run build:static",
+    "build:main": "esbuild src/main/index.ts --bundle --platform=node --outdir=dist/main --external:electron --format=cjs --sourcemap",
+    "build:preload": "esbuild src/preload/index.ts --bundle --platform=node --outdir=dist/preload --external:electron --format=cjs --sourcemap",
+    "build:renderer": "esbuild src/renderer/index.ts --bundle --outdir=dist/renderer --format=esm --sourcemap",
+    "build:static": "bash scripts/build-static.sh",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --ext .ts",
+    "format": "prettier --write \"src/**/*.ts\" \"src/**/*.css\" \"src/**/*.html\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"src/**/*.css\" \"src/**/*.html\"",
+    "package": "electron-builder",
+    "clean": "rm -rf dist"
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^8.57.0",
+    "prettier": "^3.4.0",
+    "typescript": "^5.7.0"
+  },
+  "dependencies": {},
+  "build": {
+    "appId": "com.lumen.browser",
+    "productName": "Lumen",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "icons/**/*"
+    ],
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "icons/macos/AppIcon.icns"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "icons/web/icon-512.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "icon": "icons/web/icon-512.png"
+    }
+  }
+}

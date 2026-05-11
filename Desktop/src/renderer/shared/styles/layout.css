@@ -1,0 +1,15 @@
+.content-area {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg);
+}
+
+/* Ensure custom elements stretch full width in the flex column */
+lumen-titlebar,
+lumen-toolbar {
+  display: block;
+  width: 100%;
+  flex-shrink: 0;
+}
