@@ -36,6 +36,12 @@ const settingHomepage = document.getElementById('setting-homepage') as HTMLInput
 const settingRestoreSession = document.getElementById('setting-restore-session')!;
 const settingZoom = document.getElementById('setting-zoom') as HTMLSelectElement;
 const settingClearData = document.getElementById('setting-clear-data')!;
+const settingAddUserscript = document.getElementById('setting-add-userscript')!;
+const userscriptList = document.getElementById('userscript-list')!;
+const userscriptModalBackdrop = document.getElementById('userscript-modal-backdrop')!;
+const userscriptCodeInput = document.getElementById('userscript-code-input') as HTMLTextAreaElement;
+const userscriptCancelBtn = document.getElementById('userscript-cancel')!;
+const userscriptInstallBtn = document.getElementById('userscript-install')!;
 const zoomIndicator = document.getElementById('zoom-indicator')!;
 const zoomLevelEl = document.getElementById('zoom-level')!;
 const zoomResetBtn = document.getElementById('zoom-reset')!;
@@ -197,6 +203,18 @@ function createWebview(tab: Tab): void {
     // Apply zoom level
     const zoom = tabZoomLevels.get(tab.id) ?? defaultZoom;
     (wv as unknown as Electron.WebviewTag).setZoomFactor(zoom);
+
+    // Inject userscripts (document-idle)
+    void injectUserScripts(wv as unknown as Electron.WebviewTag, 'document-idle');
+  });
+
+  // Inject userscripts on navigation (document-end)
+  wv.addEventListener('did-navigate', () => {
+    void injectUserScripts(wv as unknown as Electron.WebviewTag, 'document-end');
+  });
+
+  wv.addEventListener('did-navigate-in-page', () => {
+    void injectUserScripts(wv as unknown as Electron.WebviewTag, 'document-end');
   });
 
   wv.addEventListener('did-start-loading', () => {
@@ -295,6 +313,27 @@ function syncWebviews(): void {
     } else {
       newTabPage.classList.add('hidden');
     }
+  }
+}
+
+async function injectUserScripts(wvTag: Electron.WebviewTag, runAt: string): Promise<void> {
+  try {
+    const url = wvTag.getURL();
+    if (!url || url === 'about:blank') return;
+
+    const result = await window.lumen.invoke('userscript:get-for-url', url);
+    if (!result.ok) return;
+
+    for (const script of result.value) {
+      if (script.runAt !== runAt) continue;
+      try {
+        await wvTag.executeJavaScript(script.code);
+      } catch {
+        // Script execution error — silently ignore
+      }
+    }
+  } catch {
+    // IPC error — ignore
   }
 }
 
@@ -718,7 +757,6 @@ function setupSettings(): void {
       confirmLabel: 'Clear All Data',
       onConfirm: async () => {
         await window.lumen.invoke('settings:clear-data');
-        // Also clear bookmarks
         const bms = await window.lumen.invoke('bookmark:get-all');
         if (bms.ok) {
           for (const bm of bms.value) {
@@ -731,6 +769,83 @@ function setupSettings(): void {
         settingClearData.textContent = '✓ Cleared';
         setTimeout(() => { settingClearData.textContent = 'Clear Data'; }, 2000);
       },
+    });
+  });
+
+  // Userscripts
+  settingAddUserscript.addEventListener('click', () => {
+    userscriptCodeInput.value = '';
+    userscriptModalBackdrop.classList.add('open');
+    userscriptCodeInput.focus();
+  });
+
+  userscriptCancelBtn.addEventListener('click', () => {
+    userscriptModalBackdrop.classList.remove('open');
+  });
+
+  userscriptModalBackdrop.addEventListener('click', (e) => {
+    if (e.target === userscriptModalBackdrop) userscriptModalBackdrop.classList.remove('open');
+  });
+
+  userscriptInstallBtn.addEventListener('click', async () => {
+    const code = userscriptCodeInput.value.trim();
+    if (!code) return;
+    const result = await window.lumen.invoke('userscript:install', code);
+    if (result.ok) {
+      userscriptModalBackdrop.classList.remove('open');
+      void renderUserscriptList();
+    }
+  });
+}
+
+async function renderUserscriptList(): Promise<void> {
+  const result = await window.lumen.invoke('userscript:get-all-meta');
+  if (!result.ok || result.value.length === 0) {
+    userscriptList.innerHTML = '<div class="userscript-empty">No userscripts installed</div>';
+    return;
+  }
+
+  userscriptList.innerHTML = result.value.map(script => `
+    <div class="userscript-item" data-id="${escapeAttr(script.id)}">
+      <div class="userscript-item-info">
+        <div class="userscript-item-name">${escapeHtml(script.name)}</div>
+        <div class="userscript-item-meta">${escapeHtml(script.version)}${script.author ? ` · ${escapeHtml(script.author)}` : ''}</div>
+        <div class="userscript-item-match">${escapeHtml(script.match.join(', '))}</div>
+      </div>
+      <div class="userscript-item-actions">
+        <button class="userscript-toggle" role="switch" aria-checked="${script.enabled}" data-id="${escapeAttr(script.id)}"></button>
+        <button class="userscript-remove-btn" data-id="${escapeAttr(script.id)}" aria-label="Remove script">
+          <svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>
+    </div>
+  `).join('');
+
+  // Toggle handlers
+  userscriptList.querySelectorAll('.userscript-toggle').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-id') ?? '';
+      const result = await window.lumen.invoke('userscript:toggle', id);
+      if (result.ok) {
+        btn.setAttribute('aria-checked', String(result.value.enabled));
+      }
+    });
+  });
+
+  // Remove handlers
+  userscriptList.querySelectorAll('.userscript-remove-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id') ?? '';
+      showConfirmModal({
+        icon: 'danger',
+        title: 'Remove Userscript',
+        message: 'This script will be permanently deleted.',
+        confirmLabel: 'Remove',
+        onConfirm: async () => {
+          await window.lumen.invoke('userscript:remove', id);
+          void renderUserscriptList();
+        },
+      });
     });
   });
 }
@@ -746,6 +861,7 @@ async function openSettings(): Promise<void> {
     settingZoom.value = String(s.defaultZoom || 1);
     settingRestoreSession.setAttribute('aria-checked', String(s.restoreSession));
   }
+  void renderUserscriptList();
   settingsOverlay.classList.add('open');
 }
 

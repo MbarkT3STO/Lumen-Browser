@@ -3,6 +3,7 @@ import type { HistoryEntry, HistorySearchParams } from '../domain/history';
 import type { Bookmark, BookmarkCreateParams } from '../domain/bookmark';
 import type { DownloadItem } from '../domain/download';
 import type { Settings } from '../domain/settings';
+import type { UserScript, UserScriptMeta } from '../domain/userscript';
 import type { Result } from '../domain/result';
 
 export interface ContextMenuParams {
@@ -67,6 +68,13 @@ export interface IpcMainHandlers {
   // Session
   'session:get-tabs': () => Result<Tab[]>;
   'session:save-tabs': (tabs: Tab[]) => Result<void>;
+
+  // Userscripts
+  'userscript:get-all-meta': () => Result<UserScriptMeta[]>;
+  'userscript:install': (code: string) => Result<UserScript>;
+  'userscript:remove': (id: string) => Result<void>;
+  'userscript:toggle': (id: string) => Result<UserScriptMeta>;
+  'userscript:get-for-url': (url: string) => Result<UserScript[]>;
 }
 
 /**
@@ -139,6 +147,11 @@ export const IPC_INVOKE_CHANNELS = [
   'window:close',
   'session:get-tabs',
   'session:save-tabs',
+  'userscript:get-all-meta',
+  'userscript:install',
+  'userscript:remove',
+  'userscript:toggle',
+  'userscript:get-for-url',
 ] as const;
 
 /**

@@ -212,6 +212,20 @@
           </section>
 
           <section class="settings-section">
+            <h2 class="settings-section-title">Userscripts</h2>
+            <div class="settings-card">
+              <div class="settings-row">
+                <div class="settings-row-info">
+                  <span class="settings-row-label">Custom Scripts</span>
+                  <span class="settings-row-description">Inject JavaScript into web pages (like Tampermonkey)</span>
+                </div>
+                <button class="settings-btn-primary" id="setting-add-userscript">Add Script</button>
+              </div>
+              <div id="userscript-list"></div>
+            </div>
+          </section>
+
+          <section class="settings-section">
             <h2 class="settings-section-title">About</h2>
             <div class="settings-card">
               <div class="settings-about">
@@ -238,6 +252,27 @@
         <div class="modal-actions">
           <button class="modal-btn modal-btn-cancel" id="modal-cancel">Cancel</button>
           <button class="modal-btn modal-btn-confirm" id="modal-confirm">Confirm</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Userscript Install Modal -->
+    <div class="modal-backdrop" id="userscript-modal-backdrop">
+      <div class="modal userscript-modal">
+        <h3 class="modal-title">Install Userscript</h3>
+        <p class="modal-message">Paste the userscript code below. It should include a ==UserScript== metadata block.</p>
+        <textarea class="userscript-textarea" id="userscript-code-input" placeholder="// ==UserScript==
+// @name        My Script
+// @match       *://*/*
+// @run-at      document-idle
+// ==/UserScript==
+
+(function() {
+  // Your code here
+})();" spellcheck="false"></textarea>
+        <div class="modal-actions">
+          <button class="modal-btn modal-btn-cancel" id="userscript-cancel">Cancel</button>
+          <button class="modal-btn modal-btn-confirm primary" id="userscript-install">Install</button>
         </div>
       </div>
     </div>

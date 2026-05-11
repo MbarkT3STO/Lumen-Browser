@@ -1,6 +1,7 @@
 import { ipcMain, BrowserWindow } from 'electron';
 import { TabManager } from '../services/tab-manager';
 import { DownloadManager } from '../services/download-manager';
+import { UserScriptManager } from '../services/userscript-manager';
 import { showContextMenu } from '../services/context-menu';
 import { showInputContextMenu } from '../services/input-context-menu';
 import { JsonHistoryRepository } from '../persistence/history-repository';
@@ -22,6 +23,7 @@ function isValidChannel(channel: string): boolean {
 export function registerIpcHandlers(mainWindow: BrowserWindow): void {
   const tabManager = new TabManager(mainWindow);
   const downloadManager = new DownloadManager(mainWindow);
+  const userscriptManager = new UserScriptManager();
   const historyRepo = new JsonHistoryRepository();
   const bookmarkRepo = new JsonBookmarkRepository();
   const settingsRepo = new JsonSettingsRepository();
@@ -281,6 +283,52 @@ export function registerIpcHandlers(mainWindow: BrowserWindow): void {
     try {
       sessionRepo.saveTabs(tabs);
       return ok(undefined);
+    } catch (e) {
+      return err(String(e));
+    }
+  });
+
+  // Userscript handlers
+  ipcMain.handle('userscript:get-all-meta', () => {
+    try {
+      return ok(userscriptManager.getAllMeta());
+    } catch (e) {
+      return err(String(e));
+    }
+  });
+
+  ipcMain.handle('userscript:install', (_event, code: string) => {
+    try {
+      const script = userscriptManager.install(code);
+      return ok(script);
+    } catch (e) {
+      return err(String(e));
+    }
+  });
+
+  ipcMain.handle('userscript:remove', (_event, id: string) => {
+    try {
+      userscriptManager.remove(id);
+      return ok(undefined);
+    } catch (e) {
+      return err(String(e));
+    }
+  });
+
+  ipcMain.handle('userscript:toggle', (_event, id: string) => {
+    try {
+      const meta = userscriptManager.toggleEnabled(id);
+      if (!meta) return err('Script not found');
+      return ok(meta);
+    } catch (e) {
+      return err(String(e));
+    }
+  });
+
+  ipcMain.handle('userscript:get-for-url', (_event, url: string) => {
+    try {
+      const scripts = userscriptManager.getMatchingScripts(url);
+      return ok(scripts);
     } catch (e) {
       return err(String(e));
     }
