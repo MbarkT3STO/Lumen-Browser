@@ -508,75 +508,126 @@ function renderSidebarContent(): void {
 }
 
 function renderHistory(): void {
-  void window.lumen.invoke('history:get-all', 50, 0).then(result => {
-    if (!result.ok || result.value.length === 0) {
-      sidebarContent.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>No history yet</div>';
-      return;
-    }
-    // Filter out about:blank entries
-    const entries = result.value.filter(e => e.url && e.url !== 'about:blank' && !e.url.startsWith('about:'));
-    if (entries.length === 0) {
-      sidebarContent.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>No history yet</div>';
-      return;
-    }
-    let html = '';
-    let lastDate = '';
-    for (const entry of entries) {
-      const date = new Date(entry.visitedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-      if (date !== lastDate) { lastDate = date; html += `<div class="sidebar-date-group">${date}</div>`; }
-      const displayTitle = entry.title || extractDomain(entry.url);
-      const faviconUrl = getFaviconUrl(entry.url);
-      html += `<div class="sidebar-list-item" data-url="${escapeAttr(entry.url)}">
-        <span class="sidebar-list-item-icon"><img src="${escapeAttr(faviconUrl)}" alt="" class="sidebar-favicon"></span>
-        <div class="sidebar-list-item-text">
-          <div class="sidebar-list-item-title">${escapeHtml(displayTitle)}</div>
-          <div class="sidebar-list-item-url">${escapeHtml(entry.url)}</div>
-        </div>
-      </div>`;
-    }
-    sidebarContent.innerHTML = html;
-    sidebarContent.querySelectorAll('.sidebar-list-item').forEach(el => {
-      el.addEventListener('click', () => {
-        const url = el.getAttribute('data-url') ?? '';
-        const state = tabStore.getState();
-        if (state.activeTabId && url) {
-          navigateTab(state.activeTabId, url);
-          void window.lumen.invoke('tab:navigate', state.activeTabId, url);
-        }
+  // Search input
+  sidebarContent.innerHTML = `<input type="text" class="sidebar-search" id="sidebar-history-search" placeholder="Search history…" aria-label="Search history">`;
+  const listContainer = document.createElement('div');
+  sidebarContent.appendChild(listContainer);
+
+  const searchInput = document.getElementById('sidebar-history-search') as HTMLInputElement;
+
+  const loadHistory = (query = ''): void => {
+    const promise = query
+      ? window.lumen.invoke('history:search', { query, limit: 50 })
+      : window.lumen.invoke('history:get-all', 50, 0);
+
+    void promise.then(result => {
+      if (!result.ok || result.value.length === 0) {
+        listContainer.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>No results</div>';
+        return;
+      }
+      const entries = result.value.filter(e => e.url && e.url !== 'about:blank' && !e.url.startsWith('about:'));
+      if (entries.length === 0) {
+        listContainer.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>No results</div>';
+        return;
+      }
+      let html = '';
+      let lastDate = '';
+      for (const entry of entries) {
+        const date = new Date(entry.visitedAt).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        if (date !== lastDate) { lastDate = date; html += `<div class="sidebar-date-group">${date}</div>`; }
+        const displayTitle = entry.title || extractDomain(entry.url);
+        const faviconUrl = getFaviconUrl(entry.url);
+        html += `<div class="sidebar-list-item" data-url="${escapeAttr(entry.url)}">
+          <span class="sidebar-list-item-icon"><img src="${escapeAttr(faviconUrl)}" alt="" class="sidebar-favicon"></span>
+          <div class="sidebar-list-item-text">
+            <div class="sidebar-list-item-title">${escapeHtml(displayTitle)}</div>
+            <div class="sidebar-list-item-url">${escapeHtml(entry.url)}</div>
+          </div>
+        </div>`;
+      }
+      listContainer.innerHTML = html;
+      listContainer.querySelectorAll('.sidebar-list-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const url = el.getAttribute('data-url') ?? '';
+          const state = tabStore.getState();
+          if (state.activeTabId && url) {
+            navigateTab(state.activeTabId, url);
+            void window.lumen.invoke('tab:navigate', state.activeTabId, url);
+          }
+        });
       });
     });
+  };
+
+  loadHistory();
+
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  searchInput.addEventListener('input', () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      loadHistory(searchInput.value.trim());
+    }, 150);
   });
 }
 
 function renderBookmarks(): void {
-  void window.lumen.invoke('bookmark:get-all').then(result => {
-    if (!result.ok || result.value.length === 0) {
-      sidebarContent.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>No bookmarks yet</div>';
-      return;
-    }
-    let html = '';
-    for (const bm of result.value) {
-      const faviconUrl = getFaviconUrl(bm.url);
-      const displayTitle = bm.title || extractDomain(bm.url);
-      html += `<div class="sidebar-list-item" data-url="${escapeAttr(bm.url)}">
-        <span class="sidebar-list-item-icon"><img src="${escapeAttr(faviconUrl)}" alt="" class="sidebar-favicon"></span>
-        <div class="sidebar-list-item-text">
-          <div class="sidebar-list-item-title">${escapeHtml(displayTitle)}</div>
-          <div class="sidebar-list-item-url">${escapeHtml(bm.url)}</div>
-        </div>
-      </div>`;
-    }
-    sidebarContent.innerHTML = html;
-    sidebarContent.querySelectorAll('.sidebar-list-item').forEach(el => {
-      el.addEventListener('click', () => {
-        const url = el.getAttribute('data-url') ?? '';
-        const state = tabStore.getState();
-        if (state.activeTabId && url) {
-          navigateTab(state.activeTabId, url);
-          void window.lumen.invoke('tab:navigate', state.activeTabId, url);
-        }
+  sidebarContent.innerHTML = `<input type="text" class="sidebar-search" id="sidebar-bookmarks-search" placeholder="Search bookmarks…" aria-label="Search bookmarks">`;
+  const listContainer = document.createElement('div');
+  sidebarContent.appendChild(listContainer);
+
+  const searchInput = document.getElementById('sidebar-bookmarks-search') as HTMLInputElement;
+
+  const loadBookmarks = (query = ''): void => {
+    void window.lumen.invoke('bookmark:get-all').then(result => {
+      if (!result.ok || result.value.length === 0) {
+        listContainer.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>No bookmarks yet</div>';
+        return;
+      }
+      let bookmarks = result.value;
+      if (query) {
+        const q = query.toLowerCase();
+        bookmarks = bookmarks.filter(bm =>
+          bm.title.toLowerCase().includes(q) || bm.url.toLowerCase().includes(q)
+        );
+      }
+      if (bookmarks.length === 0) {
+        listContainer.innerHTML = '<div class="sidebar-empty"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>No results</div>';
+        return;
+      }
+      let html = '';
+      for (const bm of bookmarks) {
+        const faviconUrl = getFaviconUrl(bm.url);
+        const displayTitle = bm.title || extractDomain(bm.url);
+        html += `<div class="sidebar-list-item" data-url="${escapeAttr(bm.url)}">
+          <span class="sidebar-list-item-icon"><img src="${escapeAttr(faviconUrl)}" alt="" class="sidebar-favicon"></span>
+          <div class="sidebar-list-item-text">
+            <div class="sidebar-list-item-title">${escapeHtml(displayTitle)}</div>
+            <div class="sidebar-list-item-url">${escapeHtml(bm.url)}</div>
+          </div>
+        </div>`;
+      }
+      listContainer.innerHTML = html;
+      listContainer.querySelectorAll('.sidebar-list-item').forEach(el => {
+        el.addEventListener('click', () => {
+          const url = el.getAttribute('data-url') ?? '';
+          const state = tabStore.getState();
+          if (state.activeTabId && url) {
+            navigateTab(state.activeTabId, url);
+            void window.lumen.invoke('tab:navigate', state.activeTabId, url);
+          }
+        });
       });
     });
+  };
+
+  loadBookmarks();
+
+  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  searchInput.addEventListener('input', () => {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      loadBookmarks(searchInput.value.trim());
+    }, 150);
   });
 }
 
